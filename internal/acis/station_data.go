@@ -1,5 +1,7 @@
 package acis
 
+import "context"
+
 type StnDataRequest struct {
 	SID      string      `json:"sid"`
 	SDate    string      `json:"sdate,omitempty"`
@@ -16,4 +18,18 @@ type StnDataResponse struct {
 	Data  []DataRow    `json:"data,omitempty"`
 	SMRY  []Value      `json:"smry,omitempty"`
 	Error string       `json:"error,omitempty"`
+}
+
+func (c *Client) GetStnData(
+	ctx context.Context,
+	payload StnDataRequest,
+) (StnDataResponse, error) {
+	var result StnDataResponse
+
+	err := c.doJSON(ctx, "/GetStnData", payload, &result)
+	if err != nil {
+		return StnDataResponse{}, err
+	}
+
+	return result, nil
 }
