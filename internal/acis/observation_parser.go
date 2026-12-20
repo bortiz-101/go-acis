@@ -23,6 +23,7 @@ import (
 //
 // TODO implment parseObservation function
 func parseObservation(raw string) (Value, error) {
+	//nolint:unused // TODO implement parseObservation
 	// Implementation
 	panic("not implmented")
 }
