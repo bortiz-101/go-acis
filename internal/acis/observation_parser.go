@@ -21,9 +21,9 @@ import (
 //     only that period. The suffix is removed, the number is parsed,
 //     and Accumulated is set to true.
 //
-// TODO implment parseObservation function
+//nolint:unused // TODO implement parseObservation
 func parseObservation(raw string) (Value, error) {
-	//nolint:all // TODO implement parseObservation
+
 	// Implementation
 	panic("not implmented")
 }
