@@ -13,6 +13,7 @@ func CreateRouter(acisClient *acis.Client) *gin.Engine {
 	// gin router just marries endpoint to handler func
 	router.GET("/health", handlers.Health)
 	router.POST("api/stn-data", handlers.StnData(acisClient))
+	router.POST("/api/stn-meta", handlers.StnMeta(acisClient))
 
 	return router
 }
