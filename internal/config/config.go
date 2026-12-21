@@ -15,7 +15,7 @@ type Config struct {
 
 func LoadConfig() *Config {
 	return &Config{
-		ACISBaseURL: getEnv("ACIS_BASE_URL", "https://api.acis.com"),
+		ACISBaseURL: getEnv("ACIS_BASE_URL", "https://data.rcc-acis.org"),
 		ACISTimeout: parseDuration(getEnv("ACIS_TIMEOUT", "30s")),
 	}
 }
