@@ -22,10 +22,11 @@ type StationMeta struct {
 // ACIS uses special string values to represent missing, trace, and
 // accumulated observations. See observation_parser.go.
 type Value struct {
-	Number      *float64 `json:"-"`
-	Missing     bool     `json:"-"`
-	Trace       bool     `json:"-"`
-	Accumulated bool     `json:"-"`
+	// json:"-" was hiding these values from the response sent by our API
+	Number      *float64 `json:"number,omitempty"`
+	Missing     bool     `json:"missing,omitempty"`
+	Trace       bool     `json:"trace,omitempty"`
+	Accumulated bool     `json:"accumulated,omitempty"`
 }
 
 type DataRow struct {

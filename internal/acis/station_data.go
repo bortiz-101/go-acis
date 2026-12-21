@@ -26,7 +26,8 @@ func (c *Client) GetStnData(
 ) (StnDataResponse, error) {
 	var result StnDataResponse
 
-	err := c.doJSON(ctx, "/GetStnData", payload, &result)
+	// ACIS calls this endpoint StnData and doJSON already adds the slash
+	err := c.doJSON(ctx, "StnData", payload, &result)
 	if err != nil {
 		return StnDataResponse{}, err
 	}
