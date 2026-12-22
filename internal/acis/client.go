@@ -30,18 +30,21 @@ func NewClient(cfg *config.Config) *Client {
 	}
 }
 
-// GetStnData fetches station data from ACIS
-func (c *Client) GetStnData(ctx context.Context, payload StnDataRequest) (StnDataResponse, error) {
-	url := fmt.Sprintf("%s/GetStnData", c.baseURL)
+func (c *Client) doJSON(
+	ctx context.Context,
+	endpoint string,
+	payload any,
+	result any,
+) error {
+	url := fmt.Sprintf("%s/%s", c.baseURL, endpoint)
 
-	// convert request obj into json for outgoing
-	// good reads (https://pkg.go.dev/encoding/json/v2#Marshal, https://pkg.go.dev/encoding/json/v2#Unmarshal)
+	// Convert request object into JSON
 	requestBody, err := json.Marshal(payload)
 	if err != nil {
-		return StnDataResponse{}, fmt.Errorf("encoding error: %w", err)
+		return fmt.Errorf("encoding error: %w", err)
 	}
 
-	// prepare post request to actual ACIS endpoint
+	// Prepare POST request to ACIS endpoint
 	request, err := http.NewRequestWithContext(
 		ctx,
 		http.MethodPost,
@@ -49,45 +52,42 @@ func (c *Client) GetStnData(ctx context.Context, payload StnDataRequest) (StnDat
 		bytes.NewReader(requestBody),
 	)
 	if err != nil {
-		return StnDataResponse{}, fmt.Errorf("request creation error: %w", err)
+		return fmt.Errorf("request creation error: %w", err)
 	}
 
-	// have to tell ACIS it is getting json. 500 w/o this
+	// Tell ACIS that it is receiving JSON
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Accept", "application/json")
 
 	response, err := c.httpClient.Do(request)
 	if err != nil {
-		return StnDataResponse{}, fmt.Errorf("request execution error: %w", err)
+		return fmt.Errorf("request execution error: %w", err)
 	}
 
-	// data streams have to be closed in go, cant rely on garb collector
+	// Close response body when function returns
 	defer func() {
 		_ = response.Body.Close()
 	}()
 
 	// ACIS includes specific error details in response body
-	if response.StatusCode != 200 {
+	if response.StatusCode != http.StatusOK {
 		errorBody, err := io.ReadAll(response.Body)
 		if err != nil {
-			return StnDataResponse{}, fmt.Errorf("failed to read error response: %w", err)
+			return fmt.Errorf("failed to read error response: %w", err)
 		}
 
-		return StnDataResponse{}, &Error{
+		return &Error{
 			Message: fmt.Sprintf("ACIS returned %s: %s", response.Status, string(errorBody)),
 			Code:    "ACIS_ERROR",
 		}
 	}
 
-	var result StnDataResponse
-
-	// decode ACIS response into our designed struct
+	// Decode ACIS response into the supplied struct
 	decoder := json.NewDecoder(response.Body)
-	err = decoder.Decode(&result)
-
+	err = decoder.Decode(result)
 	if err != nil {
-		return StnDataResponse{}, fmt.Errorf("decoding error: %w", err)
+		return fmt.Errorf("decoding error: %w", err)
 	}
 
-	return result, nil
+	return nil
 }
