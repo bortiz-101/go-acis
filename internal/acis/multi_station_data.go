@@ -1,5 +1,7 @@
 package acis
 
+import "context"
+
 type MultiStnDataRequest struct {
 	SDate    string      `json:"sdate"`
 	EDate    string      `json:"edate"`
@@ -25,4 +27,17 @@ type MultiStnDataResult struct {
 type MultiStnDataResponse struct {
 	Data  []MultiStnDataResult `json:"data,omitempty"`
 	Error string               `json:"error,omitempty"`
+}
+
+func (c *Client) GetMultiStnData(
+	ctx context.Context,
+	payload MultiStnDataRequest,
+) (MultiStnDataResponse, error) {
+	var result MultiStnDataResponse
+
+	err := c.doJSON(ctx, "MultiStnData", payload, &result)
+	if err != nil {
+		return MultiStnDataResponse{}, err
+	}
+	return result, nil
 }
