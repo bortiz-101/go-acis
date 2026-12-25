@@ -20,7 +20,7 @@ func bindJSON(c *gin.Context, payload any) bool {
 }
 
 func respondJSON(c *gin.Context, result any, err error) {
-	if err == nil {
+	if err != nil {
 		c.JSON(http.StatusBadGateway, acis.Error{
 			Message: err.Error(),
 			Code:    "ACIS_ERROR",
