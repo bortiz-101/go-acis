@@ -15,6 +15,7 @@ func CreateRouter(acisClient *acis.Client) *gin.Engine {
 	router.POST("api/stn-data", handlers.StnData(acisClient))
 	router.POST("/api/stn-meta", handlers.StnMeta(acisClient))
 	router.POST("/api/multi-stn-data", handlers.MultiStnData(acisClient))
+	router.POST("/api/grid-data", handlers.GridData(acisClient))
 
 	return router
 }

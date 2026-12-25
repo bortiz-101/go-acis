@@ -1,6 +1,7 @@
 package acis
 
 import (
+	"context"
 	"encoding/json"
 )
 
@@ -45,4 +46,18 @@ type GridDataResponse struct {
 	CMap     []string        `json:"cmap,omitempty"`
 	Range    [2]float64      `json:"range,omitempty"`
 	Size     [2]int          `json:"size,omitempty"`
+}
+
+func (c *Client) GetGridData(
+	ctx context.Context,
+	payload GridRequest,
+) (GridDataResponse, error) {
+	var result GridDataResponse
+
+	err := c.doJSON(ctx, "GridData", payload, &result)
+	if err != nil {
+		return GridDataResponse{}, err
+	}
+
+	return result, nil
 }
