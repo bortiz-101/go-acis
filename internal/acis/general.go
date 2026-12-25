@@ -1,6 +1,9 @@
 package acis
 
-import "encoding/json"
+import (
+	"context"
+	"encoding/json"
+)
 
 type GeneralRequest struct {
 	State string    `json:"state"`
@@ -20,4 +23,18 @@ type GeneralMeta struct {
 type GeneralResponse struct {
 	Meta  []GeneralMeta `json:"meta,omitempty"`
 	Error string        `json:"error,omitempty"`
+}
+
+func (c *Client) GetGeneralData(
+	ctx context.Context,
+	payload GeneralRequest,
+) (GeneralResponse, error) {
+	var result GeneralResponse
+
+	err := c.doJSON(ctx, "General", payload, &result)
+	if err != nil {
+		return GeneralResponse{}, err
+	}
+
+	return result, nil
 }
