@@ -36,8 +36,10 @@ func (c *Client) doJSON(
 	payload any,
 	result any,
 ) error {
-	url := fmt.Sprintf("%s/%s", c.baseURL, endpoint)
+	return c.postJSON(ctx, c.baseURL+"/"+endpoint, payload, result)
+}
 
+func (c *Client) postJSON(ctx context.Context, url string, payload, result any) error {
 	// Convert request object into JSON
 	requestBody, err := json.Marshal(payload)
 	if err != nil {
