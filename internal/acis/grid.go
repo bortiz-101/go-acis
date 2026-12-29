@@ -8,12 +8,12 @@ import (
 type GridRequest struct {
 	Grid     int         `json:"grid"`
 	SDate    *string     `json:"sdate,omitempty"`
-	EDate    *string     `json:"edate"`
-	Date     *string     `json:"date"`
+	EDate    *string     `json:"edate,omitempty"`
+	Date     *string     `json:"date,omitempty"`
 	Elements []Element   `json:"elems"`
-	LOC      *float64    `json:"loc"`
-	State    string      `json:"state"`
-	BBOX     []float64   `json:"bbox"`
+	LOC      string      `json:"loc,omitempty"` // longitude,latitude for a point query
+	State    string      `json:"state,omitempty"`
+	BBOX     []float64   `json:"bbox,omitempty"`
 	Meta     *[]string   `json:"meta,omitempty"`
 	Output   *OutputType `json:"output,omitempty"`
 	Image    *ImageSpec  `json:"image,omitempty"`
@@ -30,14 +30,9 @@ type ImageSpec struct {
 	Levels   []float64      `json:"levels,omitempty"`
 }
 
-type GridMeta struct {
-	Lat       [][]float64 `json:"lat,omitempty"`
-	Lon       [][]float64 `json:"lon,omitempty"`
-	Elevation [][]float64 `json:"elev,omitempty"`
-}
-
 type GridDataResponse struct {
-	Meta     *GridMeta       `json:"meta,omitempty"`
+	// ACIS sends numbers for one point and arrays for a whole area
+	Meta     json.RawMessage `json:"meta,omitempty"`
 	Data     json.RawMessage `json:"data,omitempty"`
 	SMRY     json.RawMessage `json:"smry,omitempty"`
 	Error    string          `json:"error,omitempty"`
