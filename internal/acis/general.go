@@ -7,7 +7,7 @@ import (
 )
 
 type GeneralRequest struct {
-	Area  string    `json:"area,omitempty"`
+	Area  string    `json:"area,omitempty" binding:"omitempty,oneof=state county climdiv cwa basin"`
 	State string    `json:"state,omitempty"`
 	ID    string    `json:"id,omitempty"`
 	BBOX  []float64 `json:"bbox,omitempty"`
