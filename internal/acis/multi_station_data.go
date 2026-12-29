@@ -23,10 +23,27 @@ type MultiStnDataRequest struct {
 }
 
 type MultiStnDataResult struct {
-	Meta *StationMeta `json:"meta,omitempty"`
-	// ACIS gives us a flat list for one day and nested lists for a date range
-	Data json.RawMessage `json:"data,omitempty"`
-	SMRY json.RawMessage `json:"smry,omitempty"`
+	Meta *StationMeta       `json:"meta,omitempty"`
+	Data MultiStnDataValues `json:"data,omitempty"`
+	SMRY json.RawMessage    `json:"smry,omitempty"`
+}
+
+// MultiStnDataValues keeps undated observations in rows, even for one day.
+type MultiStnDataValues [][]Value
+
+func (data *MultiStnDataValues) UnmarshalJSON(raw []byte) error {
+	var rows [][]Value
+	if err := json.Unmarshal(raw, &rows); err == nil {
+		*data = rows
+		return nil
+	}
+	// ACIS sends a flat list for one day, so wrap it in a single row
+	var values []Value
+	if err := json.Unmarshal(raw, &values); err != nil {
+		return err
+	}
+	*data = MultiStnDataValues{values}
+	return nil
 }
 
 type MultiStnDataResponse struct {

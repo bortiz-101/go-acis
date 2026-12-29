@@ -18,7 +18,6 @@ type StationMeta struct {
 	ValidDataRange []DateRange `json:"valid_daterange,omitempty"`
 }
 
-// TODO: Implement custom JSON unmarshaling for ACIS observation values.
 // ACIS uses special string values to represent missing, trace, and
 // accumulated observations. See observation_parser.go.
 type Value struct {

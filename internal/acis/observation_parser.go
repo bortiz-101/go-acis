@@ -2,11 +2,12 @@ package acis
 
 import (
 	"encoding/json"
+	"errors"
 	"strconv"
 	"strings"
 )
 
-// parseObservation interprets ACIS observation values.
+// UnmarshalJSON interprets ACIS observation values.
 //
 // ACIS uses special suffixes and values to represent observation states:
 //
@@ -20,18 +21,27 @@ import (
 //     accumulated observation rather than a clean observation for
 //     only that period. The suffix is removed, the number is parsed,
 //     and Accumulated is set to true.
-//
-//nolint:unused // TODO implement parseObservation
-func parseObservation(raw string) (Value, error) {
-
-	// Implementation
-	panic("not implmented")
-}
-
-// TODO implment custom UnmarshalJSON on Value
-func (row *Value) UnmarshalJSON(data []byte) error {
-	// Implementation
-	panic("not Implemented")
+func (value *Value) UnmarshalJSON(data []byte) error {
+	raw := string(data)
+	if len(data) > 0 && data[0] == '"' {
+		if err := json.Unmarshal(data, &raw); err != nil {
+			return err
+		}
+	}
+	switch raw {
+	case "M":
+		*value = Value{Missing: true}
+	case "T":
+		*value = Value{Trace: true}
+	default:
+		raw, accumulated := strings.CutSuffix(raw, "A")
+		number, err := strconv.ParseFloat(raw, 64)
+		if err != nil {
+			return err
+		}
+		*value = Value{Number: &number, Accumulated: accumulated}
+	}
+	return nil
 }
 
 func (row *DataRow) UnmarshalJSON(data []byte) error {
@@ -41,6 +51,10 @@ func (row *DataRow) UnmarshalJSON(data []byte) error {
 	err := json.Unmarshal(data, &items)
 	if err != nil {
 		return err
+	}
+
+	if len(items) == 0 {
+		return errors.New("observation row is missing its date")
 	}
 
 	var date string
@@ -53,29 +67,8 @@ func (row *DataRow) UnmarshalJSON(data []byte) error {
 	// everything after the date is a returned value for the query to ACIS
 	for _, rawVal := range items[1:] {
 		var val Value
-		var valString string
-		err := json.Unmarshal(rawVal, &valString)
-		if err != nil {
+		if err := json.Unmarshal(rawVal, &val); err != nil {
 			return err
-		}
-		if valString == "M" {
-			val.Missing = true
-		} else if valString == "T" {
-			val.Trace = true
-			// ACIS observed something but it was below measurable precision
-		} else if strings.HasSuffix(valString, "A") {
-			val.Accumulated = true
-			num, err := strconv.ParseFloat(valString[:len(valString)-1], 64)
-			if err != nil {
-				return err
-			}
-			val.Number = &num
-		} else {
-			num, err := strconv.ParseFloat(valString, 64)
-			if err != nil {
-				return err
-			}
-			val.Number = &num
 		}
 
 		row.Values = append(row.Values, val)
