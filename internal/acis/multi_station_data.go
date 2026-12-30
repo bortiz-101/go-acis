@@ -1,27 +1,49 @@
 package acis
 
-import "context"
+import (
+	"context"
+	"encoding/json"
+)
 
 type MultiStnDataRequest struct {
-	SDate    string      `json:"sdate"`
-	EDate    string      `json:"edate"`
-	Date     string      `json:"date"`
+	// only send the dates and station filters we actually got
+	SDate    string      `json:"sdate,omitempty"`
+	EDate    string      `json:"edate,omitempty"`
+	Date     string      `json:"date,omitempty"`
 	Elements []Element   `json:"elems"`
-	County   int         `json:"county"`
-	CLIMDIV  int         `json:"climdiv"`
-	CWA      string      `json:"cwa"`
-	Basin    int         `json:"basin"`
-	State    string      `json:"state"`
-	BBOX     []float64   `json:"bbox"`
-	SIDS     []string    `json:"sids"`
+	County   int         `json:"county,omitempty"`
+	CLIMDIV  int         `json:"climdiv,omitempty"`
+	CWA      string      `json:"cwa,omitempty"`
+	Basin    int         `json:"basin,omitempty"`
+	State    string      `json:"state,omitempty"`
+	BBOX     []float64   `json:"bbox,omitempty"`
+	SIDS     []string    `json:"sids,omitempty"`
 	Meta     *[]string   `json:"meta,omitempty"`
 	Output   *OutputType `json:"output,omitempty"`
 }
 
 type MultiStnDataResult struct {
-	Meta *StationMeta `json:"meta,omitempty"`
-	Data []DataRow    `json:"data,omitempty"`
-	SMRY []Value      `json:"smry,omitempty"`
+	Meta *StationMeta       `json:"meta,omitempty"`
+	Data MultiStnDataValues `json:"data,omitempty"`
+	SMRY json.RawMessage    `json:"smry,omitempty"`
+}
+
+// MultiStnDataValues keeps undated observations in rows, even for one day.
+type MultiStnDataValues [][]Value
+
+func (data *MultiStnDataValues) UnmarshalJSON(raw []byte) error {
+	var rows [][]Value
+	if err := json.Unmarshal(raw, &rows); err == nil {
+		*data = rows
+		return nil
+	}
+	// ACIS sends a flat list for one day, so wrap it in a single row
+	var values []Value
+	if err := json.Unmarshal(raw, &values); err != nil {
+		return err
+	}
+	*data = MultiStnDataValues{values}
+	return nil
 }
 
 type MultiStnDataResponse struct {
