@@ -20,7 +20,8 @@ import (
 type transportFunc func(*http.Request) (*http.Response, error)
 
 func (fn transportFunc) RoundTrip(r *http.Request) (*http.Response, error) {
-	defer r.Body.Close()
+	// The client wraps its in-memory request body in io.NopCloser.
+	defer func() { _ = r.Body.Close() }()
 	return fn(r)
 }
 
