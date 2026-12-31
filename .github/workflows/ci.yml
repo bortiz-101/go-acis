@@ -71,8 +71,18 @@ jobs:
       - name: Verify dependencies
         run: go mod verify
 
-      - name: Run Go tests with race detection and coverage
-        run: go test -v -race -coverprofile=coverage.out ./...
+      - name: Run Go tests with race detection and internal coverage
+        run: go test -v -race -coverpkg=./internal/... -coverprofile=coverage.out ./...
+
+      - name: Report internal statement coverage
+        run: go tool cover -func=coverage.out
+
+      - name: Upload internal coverage profile
+        uses: actions/upload-artifact@v4
+        with:
+          name: internal-coverage
+          path: coverage.out
+          if-no-files-found: error
 
       - name: Build server binary
         run: go build -v -o bin/server ./cmd/go_acis
