@@ -52,6 +52,9 @@ jobs:
           govulncheck ./...
 
   build:
+    permissions:
+      contents: read
+      code-quality: write
     name: Stage 2 - Build & Test
     needs:
       - yaml-lint
@@ -75,14 +78,47 @@ jobs:
         run: go test -v -race -coverpkg=./internal/... -coverprofile=coverage.out ./...
 
       - name: Report internal statement coverage
-        run: go tool cover -func=coverage.out
+        shell: bash
+        run: |
+          go tool cover -func=coverage.out | tee coverage.txt
+          go tool cover -html=coverage.out -o coverage.html
+          {
+            echo "## Internal statement coverage: $(awk 'END {print $NF}' coverage.txt)"
+            echo
+            echo '<details><summary>Coverage by function</summary>'
+            echo
+            echo '```text'
+            cat coverage.txt
+            echo '```'
+            echo
+            echo '</details>'
+            echo
+            echo 'Download **internal-coverage** and open `coverage.html` for line-level detail.'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Convert Go coverage to Cobertura XML
+        run: go run github.com/boumenot/gocover-cobertura@v1.6.0 < coverage.out > coverage.xml
 
       - name: Upload internal coverage profile
         uses: actions/upload-artifact@v4
         with:
           name: internal-coverage
-          path: coverage.out
+          path: |
+            coverage.out
+            coverage.html
+            coverage.xml
           if-no-files-found: error
 
       - name: Build server binary
         run: go build -v -o bin/server ./cmd/go_acis
+
+      - name: Publish coverage to GitHub Code Quality
+        if: >-
+          github.event_name == 'push' ||
+          (github.event.pull_request.head.repo.full_name == github.repository &&
+          github.actor != 'dependabot[bot]')
+        uses: actions/upload-code-coverage@v1
+        with:
+          file: coverage.xml
+          language: Go
+          label: code-coverage/go-internal
