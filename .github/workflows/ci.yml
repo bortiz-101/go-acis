@@ -52,6 +52,8 @@ jobs:
           govulncheck ./...
 
   build:
+    outputs:
+      report: ${{ steps.comparison.outputs.report }}
     name: Stage 2 - Build & Test
     needs:
       - yaml-lint
@@ -71,8 +73,121 @@ jobs:
       - name: Verify dependencies
         run: go mod verify
 
-      # - name: Run unit tests with race detector
-      #  run: go test -v -race -coverprofile=coverage.out ./...
+      - name: Run Go tests with race detection and internal coverage
+        run: go test -v -race -coverpkg=./internal/... -coverprofile=coverage.out ./...
+
+      - name: Report internal statement coverage
+        shell: bash
+        run: |
+          go tool cover -func=coverage.out | tee coverage.txt
+          go tool cover -html=coverage.out -o coverage.html
+          {
+            echo "## Internal statement coverage: $(awk 'END {print $NF}' coverage.txt)"
+            echo
+            echo '<details><summary>Coverage by function</summary>'
+            echo
+            echo '```text'
+            cat coverage.txt
+            echo '```'
+            echo
+            echo '</details>'
+            echo
+            echo 'Download **internal-coverage** and open `coverage.html` for line-level detail.'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload internal coverage profile
+        uses: actions/upload-artifact@v4
+        with:
+          name: internal-coverage
+          path: |
+            coverage.out
+            coverage.html
+          if-no-files-found: error
 
       - name: Build server binary
         run: go build -v -o bin/server ./cmd/go_acis
+
+      - name: Check out PR base for coverage comparison
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: coverage-base
+          persist-credentials: false
+
+      - name: Compare internal statement coverage
+        id: comparison
+        if: github.event_name == 'pull_request'
+        working-directory: coverage-base
+        shell: bash
+        run: |
+          current=$(awk 'END {print $NF}' ../coverage.txt)
+          if go test -race -coverpkg=./internal/... -coverprofile=base.out ./... &&
+             base=$(go tool cover -func=base.out | awk 'END {print $NF}') &&
+             [[ $base =~ ^[0-9]+([.][0-9]+)?%$ ]]; then
+            delta=$(awk -v a="$base" -v b="$current" 'BEGIN {printf "%+.1f", b-a}')
+            {
+              echo '| main | PR merge result | Change |'
+              echo '| ---: | ---: | ---: |'
+              echo "| $base | $current | $delta pp |"
+            } > comparison.md
+            if [[ $delta == -* ]]; then
+              echo "::warning::Internal statement coverage decreased from $base to $current."
+              printf '\n**Warning:** Coverage decreased.\n' >> comparison.md
+            fi
+          else
+            echo "::warning::Could not measure coverage on the PR base."
+            echo "PR merge result: $current. Base coverage unavailable." > comparison.md
+          fi
+          {
+            echo '### Internal statement coverage comparison'
+            echo
+            cat comparison.md
+          } | tee -a "$GITHUB_STEP_SUMMARY" > report.md
+          {
+            echo 'report<<EOF'
+            cat report.md
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
+
+  coverage-comment:
+    name: Update PR coverage comment
+    needs: build
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      needs.build.outputs.report != ''
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    concurrency: coverage-comment-${{ github.event.pull_request.number }}
+    steps:
+      - name: Create or update coverage comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          REPORT: ${{ needs.build.outputs.report }}
+        run: |
+          repo="repos/$GITHUB_REPOSITORY"
+          # Skip stale runs if the branch has moved.
+          latest=$(gh api "$repo/pulls/$PR" --jq .head.sha)
+          if [[ $latest != "$HEAD_SHA" ]]; then
+            exit 0
+          fi
+          comments="$repo/issues/$PR/comments"
+          id=$(gh api --paginate "$comments" --jq '
+            .[] | select(.user.login == "github-actions[bot]" and
+              (.body | startswith("<!-- go-acis-coverage -->"))) | .id')
+          {
+            echo '<!-- go-acis-coverage -->'
+            echo "$REPORT"
+            echo
+            echo "[View report for ${HEAD_SHA:0:7}]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
+          } > comment.md
+          if [[ -n $id ]]; then
+            gh api --silent -X PATCH "$repo/issues/comments/${id%%$'\n'*}" -F body=@comment.md
+          else
+            gh api --silent -X POST "$comments" -F body=@comment.md
+          fi
